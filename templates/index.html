@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Message Board</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+        
+        h1 {
+            color: #333;
+        }
+        
+        .input-group {
+            margin: 20px 0;
+            display: flex;
+            gap: 10px;
+        }
+        
+        input[type="text"] {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            font-size: 14px;
+        }
+        
+        button {
+            padding: 10px 20px;
+            background-color: #333;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        button:hover {
+            background-color: #555;
+        }
+        
+        .messages-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .message-item {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .message-content {
+            flex: 1;
+        }
+        
+        .message-text {
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .message-time {
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .delete-btn {
+            background-color: #d32f2f;
+            padding: 8px 12px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        
+        .delete-btn:hover {
+            background-color: #b71c1c;
+        }
+        
+        .empty-state {
+            color: #999;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .error {
+            background-color: #ffebee;
+            color: #c62828;
+            padding: 10px;
+            margin: 10px 0;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>Message Board</h1>
+    
+    <div class="error" id="errorMsg"></div>
+    
+    <div class="input-group">
+        <input 
+            type="text" 
+            id="messageInput" 
+            placeholder="Enter message"
+            autocomplete="off"
+        >
+        <button onclick="addMessage()">Add</button>
+    </div>
+    
+    <div class="messages-list" id="messagesList">
+        <div class="empty-state">Loading...</div>
+    </div>
+    
+    <script>
+        const apiUrl = '/api/messages';
+        
+        document.addEventListener('DOMContentLoaded', loadMessages);
+        
+        document.getElementById('messageInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') addMessage();
+        });
+        
+        async function loadMessages() {
+            try {
+                const response = await fetch(apiUrl);
+                const messages = await response.json();
+                displayMessages(messages);
+            } catch (error) {
+                showError('Failed to load messages');
+            }
+        }
+        
+        function displayMessages(messages) {
+            const messagesList = document.getElementById('messagesList');
+            
+            if (messages.length === 0) {
+                messagesList.innerHTML = '<div class="empty-state">No messages</div>';
+                return;
+            }
+            
+            messagesList.innerHTML = messages.map(msg => `
+                <div class="message-item">
+                    <div class="message-content">
+                        <div class="message-text">${escapeHtml(msg.message)}</div>
+                        <div class="message-time">${formatTime(msg.created_at)}</div>
+                    </div>
+                    <button class="delete-btn" onclick="deleteMessage(${msg.id})">Delete</button>
+                </div>
+            `).join('');
+        }
+        
+        async function addMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message) {
+                showError('Please enter a message');
+                return;
+            }
+            
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                
+                if (response.ok) {
+                    input.value = '';
+                    hideError();
+                    loadMessages();
+                } else {
+                    showError('Failed to add message');
+                }
+            } catch (error) {
+                showError('Error sending message');
+            }
+        }
+        
+        async function deleteMessage(msgId) {
+            if (!confirm('Delete this message?')) return;
+            
+            try {
+                const response = await fetch(`${apiUrl}/${msgId}`, { method: 'DELETE' });
+                if (response.ok) {
+                    loadMessages();
+                } else {
+                    showError('Failed to delete message');
+                }
+            } catch (error) {
+                showError('Error deleting message');
+            }
+        }
+        
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleString();
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        function showError(msg) {
+            const errorDiv = document.getElementById('errorMsg');
+            errorDiv.textContent = msg;
+            errorDiv.style.display = 'block';
+        }
+        
+        function hideError() {
+            document.getElementById('errorMsg').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
